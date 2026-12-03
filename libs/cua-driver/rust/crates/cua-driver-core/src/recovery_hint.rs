@@ -290,6 +290,17 @@ static RULES: &[Rule] = &[
         },
     },
     Rule {
+        codes: &["raised_not_foreground"],
+        build: |c| {
+            RecoveryHint::new(
+                "The window is above the others now, so read it again: what it describes and \
+                 background actions reach it. Only foreground input does not, while Windows keeps \
+                 the keyboard on another window.",
+            )
+            .call(c.read_window())
+        },
+    },
+    Rule {
         codes: &["target_occluded"],
         build: |c| {
             RecoveryHint::new(format!(

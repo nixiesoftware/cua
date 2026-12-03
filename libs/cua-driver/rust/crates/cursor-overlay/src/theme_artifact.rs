@@ -35,6 +35,7 @@ const MAX_TEXT_BYTES: usize = 200;
 const CANVAS: u32 = 128;
 const FPS: u16 = 30;
 const DEFAULT_THEME_BYTES: &[u8] = include_bytes!("../assets/cua.default.cua-theme");
+const SYSTEM_THEME_BYTES: &[u8] = include_bytes!("../assets/foundation.system.cua-theme");
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum CompiledGeometry {
@@ -430,7 +431,10 @@ pub fn uninstall_theme(id: &str) -> Result<bool> {
 }
 
 pub fn list_installed_themes() -> Result<Vec<String>> {
-    let mut ids = vec![crate::DEFAULT_THEME_ID.to_owned()];
+    let mut ids = vec![
+        crate::DEFAULT_THEME_ID.to_owned(),
+        crate::SYSTEM_THEME_ID.to_owned(),
+    ];
     let root = theme_store_root()?;
     let entries = match fs::read_dir(root) {
         Ok(entries) => entries,
@@ -463,6 +467,9 @@ fn theme_cache() -> &'static Mutex<BTreeMap<String, Arc<CompiledTheme>>> {
 pub fn load_installed_theme(id: &str) -> Result<Option<Arc<CompiledTheme>>> {
     if id == crate::DEFAULT_THEME_ID {
         return Ok(Some(embedded_default_theme()));
+    }
+    if id == crate::SYSTEM_THEME_ID {
+        return Ok(Some(embedded_system_theme()));
     }
     if let Some(theme) = theme_cache()
         .lock()
@@ -515,6 +522,29 @@ pub fn embedded_default_theme() -> Arc<CompiledTheme> {
         );
         Arc::new(theme)
     }))
+}
+
+/// The checked-in `foundation.system` artifact (`assets/build_system_theme.py`),
+/// decoded once per process like the default.
+pub fn embedded_system_theme() -> Arc<CompiledTheme> {
+    static SYSTEM: OnceLock<Arc<CompiledTheme>> = OnceLock::new();
+    Arc::clone(SYSTEM.get_or_init(|| {
+        let theme = decode_theme(SYSTEM_THEME_BYTES)
+            .expect("embedded foundation.system theme must be valid");
+        assert_eq!(
+            theme.id,
+            crate::SYSTEM_THEME_ID,
+            "embedded system theme id must remain stable"
+        );
+        Arc::new(theme)
+    }))
+}
+
+/// Whether `id` names a theme built into the binary. Those are drawn with
+/// the Cua blue palette key, which the overlay replaces with the session
+/// fill; installed themes keep their authored colours.
+pub fn is_embedded_theme(id: &str) -> bool {
+    id == crate::DEFAULT_THEME_ID || id == crate::SYSTEM_THEME_ID
 }
 
 fn animation_frame(

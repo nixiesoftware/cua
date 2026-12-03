@@ -505,11 +505,16 @@ impl RenderStateCore {
             .unwrap_or_else(crate::cursor_options::active)
     }
 
-    /// The action whose theme animation is painted. Always the idle frame: the
-    /// cursor draws no action marks, whatever the agent does, so it stays the
-    /// plain arrow for clicks, typing, keys, scrolling and every other action.
+    /// The action whose theme animation is painted. The idle frame for every
+    /// theme but `foundation.system`: those draw no action marks, so they stay
+    /// the plain arrow whatever the agent does. The system theme carries no
+    /// marks either, only the system cursor for the action (a hand while
+    /// clicking, an I-beam while typing), so it paints the action itself.
     pub fn painted_action(&self) -> CursorAction {
-        CursorAction::Idle
+        match self.theme.as_deref() {
+            Some(theme) if theme.id == crate::SYSTEM_THEME_ID => self.visual.resolved_action,
+            _ => CursorAction::Idle,
+        }
     }
 
     /// Whether the idle-hide fade (the 180 ms alpha ramp after
@@ -1487,7 +1492,7 @@ pub fn paint_cursor_with_badge(
         &idle_visual
     };
     if let Some(theme) = core.theme.as_deref() {
-        let tint = (theme.id == crate::DEFAULT_THEME_ID)
+        let tint = crate::is_embedded_theme(&theme.id)
             .then(|| crate::session_fill_rgba(&core.cfg.cursor_id));
         crate::paint_compiled_theme_with_float(
             pm,

@@ -16,6 +16,11 @@ pub use cua_driver_contract::{
 };
 
 pub const DEFAULT_THEME_ID: &str = "cua.default";
+/// The embedded system-cursor theme (`assets/build_system_theme.py`): a
+/// plain arrow, a hand while clicking, an I-beam while typing. Tinted with
+/// the session fill like the default, and the one theme that shows the
+/// action's shape rather than the idle arrow.
+pub const SYSTEM_THEME_ID: &str = "foundation.system";
 pub const DEFAULT_THEME_VERSION: &str = "2.0.0";
 pub const THEME_PROFILE: &str = "cua-driver-actions-v2";
 pub const CANVAS_SIZE: f32 = 128.0;

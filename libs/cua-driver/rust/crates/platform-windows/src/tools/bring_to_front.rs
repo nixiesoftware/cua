@@ -164,8 +164,9 @@ impl Tool for BringToFrontTool {
                     format!("✅ bring_to_front: pid {pid} hwnd 0x{hwnd:x} is now foreground (was 0x{prev:x}).")
                 } else if raised {
                     format!(
-                        "bring_to_front: exact target hwnd 0x{hwnd:x} was raised in z-order, but \
-                         Windows kept foreground on hwnd 0x{now:x}; foreground activation failed."
+                        "bring_to_front: hwnd 0x{hwnd:x} was raised above the other windows, so it \
+                         is uncovered and can be read again, but Windows kept the keyboard on hwnd \
+                         0x{now:x}: foreground input would go there, not to this window."
                     )
                 } else {
                     format!(
@@ -184,8 +185,10 @@ impl Tool for BringToFrontTool {
                     })
                 } else {
                     json!({
-                        "code": "foreground_unavailable",
-                        "effect": "refused",
+                        // Raised without the keyboard is half of what was
+                        // asked, and the half that uncovers a window.
+                        "code": if raised { "raised_not_foreground" } else { "foreground_unavailable" },
+                        "effect": if raised { "partial" } else { "refused" },
                         "pid": pid,
                         "window_id": hwnd,
                         "actual_foreground_window_id": now,
