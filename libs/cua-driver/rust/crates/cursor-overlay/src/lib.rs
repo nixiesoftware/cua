@@ -58,10 +58,11 @@ pub use surface_fit::{SurfaceFit, SurfaceGeometry, SURFACE_REFIT_INTERVAL};
 pub use theme::{
     session_fill_hex, session_fill_rgba, CursorAction, CursorVisualState, DeliveryModifier,
     PlaybackKind, ReducedMotion, TargetModifier, DEFAULT_CURSOR_FILL, DEFAULT_THEME_ID,
-    DEFAULT_THEME_VERSION, THEME_PROFILE,
+    DEFAULT_THEME_VERSION, SYSTEM_THEME_ID, THEME_PROFILE,
 };
 pub use theme_artifact::{
-    decode_theme, embedded_default_theme, inspect_artifact, list_installed_themes,
+    decode_theme, embedded_default_theme, embedded_system_theme, inspect_artifact,
+    is_embedded_theme, list_installed_themes,
     load_installed_theme, paint_compiled_theme, paint_compiled_theme_with_float,
     paint_compiled_theme_with_tint, resolve_theme_selection, theme_store_root,
     validate_compiled_theme, CompiledAnimation, CompiledDrawCommand, CompiledFrame,

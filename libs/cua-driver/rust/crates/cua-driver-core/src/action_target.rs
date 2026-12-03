@@ -46,6 +46,12 @@ pub fn normalize_action_target(tool_name: &str, args: &mut Value) -> Result<(), 
         }
         return Ok(());
     };
+    // run_steps hands its target to each step that takes one; each step is
+    // normalized as a direct call when it runs.
+    if tool_name == crate::batch_tools::RUN_STEPS_TOOL {
+        object.insert("target".into(), target);
+        return Ok(());
+    }
     if !supports_typed_target(tool_name) {
         return Err(invalid_target(format!(
             "{tool_name} does not accept a per-call target"

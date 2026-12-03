@@ -327,7 +327,7 @@ fn paint_bounds_for(map: &RenderMap, geometry: SurfaceGeometry) -> Option<[f64; 
         if core
             .theme
             .as_ref()
-            .is_some_and(|theme| theme.id != cursor_overlay::DEFAULT_THEME_ID)
+            .is_some_and(|theme| !cursor_overlay::is_embedded_theme(&theme.id))
         {
             add([ox, oy, ox + w, oy + h]);
         }

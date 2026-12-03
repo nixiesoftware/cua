@@ -25,6 +25,13 @@ The Python generator uses only the standard library and writes deterministic
 ZIP metadata and entry ordering. A Rust test verifies that the source hash
 inside the compiled artifact matches the checked-in `.lottie` bytes.
 
+`foundation.system.lottie` / `.cua-theme` is the second embedded theme, built
+by `build_system_theme.py` the same way: plain system cursors (arrow, hand
+while clicking, I-beam while typing, closed hand while dragging, four-way
+arrow while scrolling), one still frame each. The shapes are from Mocu
+(https://github.com/sevmeyer/mocu-xcursor, Severin Meyer), dedicated to the
+public domain under CC0 1.0.
+
 The source uses Cua blue as a palette key and white for outlines. At runtime,
 only the embedded default is recolored to the stable session fill. Installed
 custom themes retain their authored colors. The shared floating motion is

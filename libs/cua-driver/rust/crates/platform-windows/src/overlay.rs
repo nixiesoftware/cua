@@ -900,10 +900,12 @@ fn cursor_dirty_rect(
     if !core.is_revealed() {
         return None;
     }
+    // The embedded themes share the 128-unit canvas at 42 points, so the
+    // default's envelope holds them both.
     let custom_theme = core
         .theme
         .as_deref()
-        .is_some_and(|theme| theme.id != cursor_overlay::DEFAULT_THEME_ID);
+        .is_some_and(|theme| !cursor_overlay::is_embedded_theme(&theme.id));
     if custom_theme {
         return DirtyRect {
             x0: 0,

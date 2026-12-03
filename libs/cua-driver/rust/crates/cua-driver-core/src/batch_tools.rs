@@ -262,6 +262,10 @@ impl Tool for RunStepsTool {
                         "type": "string",
                         "description": "Default window title substring for steps that name no window."
                     },
+                    "target": {
+                        "type": "object",
+                        "description": "Default per-call target for steps whose tool takes one (click, drag, scroll, type_text, press_key, hotkey, move_cursor) and that name no window: {kind:\"window\", pid, window_id} or {kind:\"desktop\", display_id:\"primary\"}, the shape a read's capture_coverage.recovery.act_target gives. Not with pid/window_id/app/window. Desktop clicks are delivered in the foreground."
+                    },
                     "delivery_mode": {
                         "type": "string",
                         "enum": ["background", "foreground"],
@@ -448,6 +452,36 @@ impl Plan {
             .map(str::to_owned);
 
         let default_window = batch_window(object)?;
+        // A per-call target on the batch is the target of every step that
+        // takes one and names no window of its own: what a window read's
+        // `capture_coverage.recovery.act_target` says to act on.
+        let default_target = match object.get("target") {
+            None | Some(Value::Null) => None,
+            Some(target) => {
+                if !default_window.is_empty() {
+                    return Err(PlanError::batch(
+                        "`target` names where every step acts; it cannot be combined with \
+                         pid, window_id, app or window on run_steps",
+                    ));
+                }
+                let mut probe = json!({ "target": target });
+                if let Err(refused) =
+                    crate::action_target::normalize_action_target("click", &mut probe)
+                {
+                    let why = refused
+                        .content
+                        .iter()
+                        .find_map(|content| match content {
+                            crate::protocol::Content::Text { text, .. } => Some(text.as_str()),
+                            _ => None,
+                        })
+                        .unwrap_or("not a target")
+                        .to_owned();
+                    return Err(PlanError::batch(format!("`target`: {why}")));
+                }
+                Some(target.clone())
+            }
+        };
         let default_delivery = match object.get("delivery_mode") {
             None | Some(Value::Null) => None,
             Some(Value::String(mode)) if matches!(mode.as_str(), "background" | "foreground") => {
@@ -538,7 +572,35 @@ impl Plan {
                 });
                 continue;
             }
-            let mut step = parse_step(registry, index, raw, session.as_deref(), has_window)?;
+            let mut step = parse_step(
+                registry,
+                index,
+                raw,
+                session.as_deref(),
+                has_window || default_target.is_some(),
+            )?;
+            if let (Some(target), Some(action)) = (&default_target, step.action.as_mut()) {
+                let names_own = !action.window.is_empty()
+                    || !action.element.is_empty()
+                    || token_window(registry, &action.args).is_some()
+                    || ["target", "pid", "window_id", "scope"]
+                        .iter()
+                        .any(|key| action.args.get(*key).is_some());
+                if !names_own && crate::action_target::supports_typed_target(action.tool) {
+                    // A point on the desktop reaches whatever window is there
+                    // only as real input: it cannot be posted to one window.
+                    let desktop = target.get("kind").and_then(Value::as_str) == Some("desktop");
+                    let foreground = desktop && accepts(registry, action.tool, "delivery_mode");
+                    if let Some(object) = action.args.as_object_mut() {
+                        object.insert("target".into(), target.clone());
+                        if foreground {
+                            object
+                                .entry("delivery_mode")
+                                .or_insert_with(|| json!("foreground"));
+                        }
+                    }
+                }
+            }
             if let (Some(mode), Some(action)) = (&default_delivery, step.action.as_mut()) {
                 if accepts(registry, action.tool, "delivery_mode") {
                     if let Some(object) = action.args.as_object_mut() {

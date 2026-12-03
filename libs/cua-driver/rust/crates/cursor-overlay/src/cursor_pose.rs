@@ -224,7 +224,7 @@ pub fn halo_rgb(theme: Option<&crate::CompiledTheme>, cursor_id: &str) -> [u8; 3
             &*fallback
         }
     };
-    let tint = (theme.id == crate::DEFAULT_THEME_ID).then_some(session);
+    let tint = crate::is_embedded_theme(&theme.id).then_some(session);
     let [r, g, b, _] = crate::theme_artifact::theme_accent_rgba(theme, tint).unwrap_or(session);
     [r, g, b]
 }

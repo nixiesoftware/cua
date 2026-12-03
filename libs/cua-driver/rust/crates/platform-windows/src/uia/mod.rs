@@ -472,13 +472,24 @@ unsafe fn walk_tree_unsafe(
     // if the fallback actually finds actionable elements. Otherwise the
     // wrapper-only node from the primary walk stays the result. Both paths
     // share the caller's time and node budget.
+    // A Chromium window (a browser, an Electron app) is never one of these:
+    // each of its windows has a provider of its own, so a window that
+    // described nothing is one Chromium is not drawing (covered), and the
+    // root walk could only find another window of the same process — whose
+    // controls would then be read, and pressed, as this window's.
+    let chromium = {
+        use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+        let mut buf = [0u16; 64];
+        let n = GetClassNameW(hwnd_win, &mut buf);
+        n > 0 && String::from_utf16_lossy(&buf[..n as usize]).starts_with("Chrome_WidgetWin")
+    };
     if nodes.iter().filter(|n| n.element_index.is_some()).count() == 0 {
         // An empty HWND wrapper cannot prove a complete window snapshot. The
         // fallback may discover controls in other windows of the process, so
         // it remains discovery evidence rather than an exact-window proof.
         walk_state.mark_incomplete();
         // SAL windows already returned through the MSAA path above.
-        if !walk_state.budget.expired() {
+        if !walk_state.budget.expired() && !chromium {
             if let Some(target_pid) = pid_from_hwnd(hwnd_win) {
                 let mut fallback_nodes: Vec<UiaNode> = Vec::new();
                 let mut fallback_lines: Vec<(usize, String)> = Vec::new();

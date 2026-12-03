@@ -530,7 +530,18 @@ impl Tool for GetWindowStateTool {
             let started = std::time::Instant::now();
             let deadline = std::time::Duration::from_millis(timeout_ms) + UIA_WALK_BACKSTOP_GRACE;
             match tokio::time::timeout(deadline, tree_task).await {
-                Ok(Ok(tree)) => Some(tree),
+                Ok(Ok(mut tree)) => {
+                    // A Chromium window that described nothing is, most often,
+                    // one other windows cover: say how to uncover it.
+                    if !tree.0.nodes.iter().any(|node| node.element_index.is_some()) {
+                        let class = crate::input::delivery::read_class_name(hwnd);
+                        if let Some(note) = chromium_covered_note(pid, hwnd, &class) {
+                            tree.0.tree_markdown.push_str("\n\n");
+                            tree.0.tree_markdown.push_str(&note);
+                        }
+                    }
+                    Some(tree)
+                }
                 Ok(Err(e)) => return ToolResult::error(format!("UIA walk task panicked: {e}")),
                 Err(_elapsed) => {
                     let class = crate::input::delivery::read_class_name(hwnd);
@@ -539,11 +550,17 @@ impl Tool for GetWindowStateTool {
                         started.elapsed(),
                     );
                     let tree = crate::uia::UiaTreeResult {
-                        tree_markdown: format!(
-                            "(The UIA provider for hwnd 0x{hwnd:x}, class '{class}', did not \
-                             answer. Act by pixel off the screenshot, or send press_key with \
-                             delivery_mode:\"foreground\" for a dialog's default accelerator.)"
-                        ),
+                        tree_markdown: match chromium_covered_note(pid, hwnd, &class) {
+                            Some(note) => format!(
+                                "(The UIA provider for hwnd 0x{hwnd:x}, class '{class}', did not \
+                                 answer.) {note}"
+                            ),
+                            None => format!(
+                                "(The UIA provider for hwnd 0x{hwnd:x}, class '{class}', did not \
+                                 answer. Act by pixel off the screenshot, or send press_key with \
+                                 delivery_mode:\"foreground\" for a dialog's default accelerator.)"
+                            ),
+                        },
                         nodes: Vec::new(),
                         elements_complete: false,
                     };
@@ -940,6 +957,22 @@ impl Tool for GetWindowStateTool {
             Err(e) => ToolResult::error(format!("Error: {e}")),
         }
     }
+}
+
+/// What to do about a Chromium-family window (a browser, an Electron app)
+/// that described nothing. Chromium stops drawing a window other windows
+/// cover entirely, and a window it does not draw has no accessibility tree
+/// and gives no picture. Uncovering it is what brings both back; launching
+/// the app again opens another window instead of this one.
+fn chromium_covered_note(pid: u32, hwnd: u64, class: &str) -> Option<String> {
+    class.starts_with("Chrome_WidgetWin").then(|| {
+        format!(
+            "This is a Chromium window, which describes nothing while other windows cover it. \
+             Uncover it with bring_to_front {{\"pid\":{pid},\"window_id\":{hwnd}}} (it is \
+             raised even when Windows keeps the keyboard elsewhere), then read it again. \
+             launch_app on a running browser opens a new window rather than this one."
+        )
+    })
 }
 
 fn is_standalone_chromium_browser_process(pid: u32) -> bool {
